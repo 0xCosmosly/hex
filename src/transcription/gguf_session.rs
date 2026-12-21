@@ -156,6 +156,9 @@ impl VocabularySlot {
         {
             return Self::Bias;
         }
+        if architecture == "omni_ears_fast" && model.supports(transcribe_cpp::Feature::Vocabulary) {
+            return Self::Bias;
+        }
         if architecture == "qwen3_asr" && model.supports(transcribe_cpp::Feature::Vocabulary) {
             return Self::Terms {
                 max_terms: crate::dictation::vocabulary::MAX_QWEN_TERMS,
@@ -322,7 +325,8 @@ impl OfflineGgufSession {
                 match crate::dictation::vocabulary::transcription_bias() {
                     Some((terms, bias)) => Cow::Owned(transcribe_cpp::RunOptions {
                         vocabulary: terms,
-                        family: Some(transcribe_cpp::RunExtension::ParakeetVocabulary(bias)),
+                        family: (self.architecture == "parakeet")
+                            .then_some(transcribe_cpp::RunExtension::ParakeetVocabulary(bias)),
                         ..options.clone()
                     }),
                     None => Cow::Borrowed(options),
@@ -389,7 +393,13 @@ impl OfflineGgufSession {
         let Some(device_type) = self.model.device().ok().map(|device| device.device_type) else {
             return;
         };
-        if !forced && !matches!(device_type, DeviceType::Gpu | DeviceType::Igpu) {
+        // Omni-Ears Fast uses O(1) KV-cached causal streaming with zero overlapping recompute,
+        // so live 80ms streaming runs fast on CPU as well as GPU.
+        let cpu_streaming_ok = self.architecture == "omni_ears_fast";
+        if !forced
+            && !cpu_streaming_ok
+            && !matches!(device_type, DeviceType::Gpu | DeviceType::Igpu)
+        {
             return;
         }
         let tuning = self.tuning();
