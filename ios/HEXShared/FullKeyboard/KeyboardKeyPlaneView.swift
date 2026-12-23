@@ -214,13 +214,14 @@ final class KeyboardKeyPlaneView: UIView {
                 let lit = pressed.contains(key.kind)
                 context.fillKeycap(frame, fill: lit ? palette.keyHeldFill : palette.keyFill, shadow: palette.keyShadow, radius: radius)
                 guard showGlyphs() else { continue }
+                let symbolLabel = key.label == KeyboardLayout.commonSymbolsKeyLabel || key.label == KeyboardLayout.moreSymbolsKeyLabel
                 var style = isLandscape
                     ? (key.label == "123" && key.row == 3 ? LabelStyle(size: 15.5, weight: UIFont.Weight(rawValue: -0.05), yOffset: 0)
                         : key.row == 3 ? LabelStyle(size: 17.75, weight: UIFont.Weight(rawValue: 0.08), yOffset: -0.83)
-                        : key.label == "#+=" ? LabelStyle(size: 12.25, weight: UIFont.Weight(rawValue: 0.2), yOffset: -1.33)
+                        : symbolLabel ? LabelStyle(size: 12.25, weight: UIFont.Weight(rawValue: 0.2), yOffset: -1.33)
                         : LabelStyle(size: 15.5, weight: UIFont.Weight(rawValue: -0.05), yOffset: 0))
                     : key.row == 3 ? LabelStyle.pageKey
-                    : key.label == "#+=" ? LabelStyle.symbolsPageKey
+                    : symbolLabel ? LabelStyle.symbolsPageKey
                     : LabelStyle(size: 15.5, yOffset: 0)
                 style = style.scaled(by: labelScale)
                 drawText(key.label, in: labelFrame, font: style.font, color: palette.keyText, yOffset: style.yOffset)

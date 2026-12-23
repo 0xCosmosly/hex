@@ -12,11 +12,21 @@ extension KeyboardLayout {
         metrics.numberRowHeight > 0
     }
 
-    /// What the band holds on a page: 1 to 0 on the letters and #+= pages, which have no digits
-    /// of their own. The 123 page's row 1 is those digits, so its band holds the #+= page's row 1
-    /// ([ ] { } # % ^ * + =), as Apple's 13-inch iPad keyboard puts those symbols right under its
-    /// number row on its 123 page (iPadOS 27.2 simulator). None of them is on the 123 page already.
-    static func numberRowKeys(for layer: KeyboardLayer, language: KeyboardLanguage) -> [String] {
-        layer == .numbers ? characterRows(for: .symbols, language: language)[0] : numberRowDigits
+    static let commonSymbolsKeyLabel = "#+="
+    static let moreSymbolsKeyLabel = "~<>"
+
+    /// The switch to the first symbol page from letters or from the second page.
+    static func firstSymbolsKeyLabel(numberRow: Bool) -> String {
+        numberRow ? commonSymbolsKeyLabel : "123"
     }
+
+    static func secondSymbolsKeyLabel(numberRow: Bool) -> String {
+        numberRow ? moreSymbolsKeyLabel : commonSymbolsKeyLabel
+    }
+
+    /// The legacy #+= page's first row, promoted to the first symbol page unchanged
+    /// when digits already have a row of their own.
+    static let firstSymbolsRow = ["[", "]", "{", "}", "#", "%", "^", "*", "+", "="]
+    /// The second symbol page's freed row. Its familiar row below is unchanged.
+    static let extendedSymbolsRow = ["−", "×", "÷", "≠", "≤", "≥", "°", "©", "®", "™"]
 }

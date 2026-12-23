@@ -22,7 +22,8 @@ extension KeyboardLayout {
     ) -> (keys: [KeyboardKey], split: SplitGeometry) {
         typealias G = SplitGeometry
         // Dvorak splits like the other layouts, delete ending row 3 (Apple's split Dvorak unobserved).
-        let rows = characterRows(for: layer, language: language, letters: letters, noComma: noCommaKey)
+        let numberRow = drawsNumberRow(m)
+        let rows = characterRows(for: layer, language: language, letters: letters, noComma: noCommaKey, numberRow: numberRow)
         // Settings › Labs › Dvorak punctuation: on the split keyboard, a URL, email or web search
         // field keeps its field-specific punctuation beside space, so its row 1 stays Apple's.
         let punctuation = layer == .letters && letters == .dvorak && dvorakPunctuation
@@ -52,10 +53,9 @@ extension KeyboardLayout {
             return (leftStart + CGFloat(l.count) * p - G.gap, rStart)
         }
 
-        // The number row over row 1's halves: 1 to 5 and 6 to 0 (the 123 page's symbols alike).
-        let numberRow = drawsNumberRow(m)
+        // The same number row over both halves on every page: 1 to 5 and 6 to 0.
         if numberRow {
-            _ = addRow(numberRowKeys(for: layer, language: language), row: numberRowIndex, leftStart: left, rightEnd: right)
+            _ = addRow(numberRowDigits, row: numberRowIndex, leftStart: left, rightEnd: right)
         }
 
         // Rows 1 and 2: row 2 sits half a key in from each side. With the experiment, comma and
@@ -91,8 +91,8 @@ extension KeyboardLayout {
         // half in from each side.
         switch layer {
         case .letters: add(.shift, row: 2, x: left, w: G.modifierWidth, label: "shift", rightHalf: false)
-        case .numbers: add(.layerSwitch(.symbols), row: 2, x: left, w: G.modifierWidth, label: "#+=", rightHalf: false)
-        case .symbols: add(.layerSwitch(.numbers), row: 2, x: left, w: G.modifierWidth, label: "123", rightHalf: false)
+        case .numbers: add(.layerSwitch(.symbols), row: 2, x: left, w: G.modifierWidth, label: secondSymbolsKeyLabel(numberRow: numberRow), rightHalf: false)
+        case .symbols: add(.layerSwitch(.numbers), row: 2, x: left, w: G.modifierWidth, label: firstSymbolsKeyLabel(numberRow: numberRow), rightHalf: false)
         }
         _ = addRow(rows[2], row: 2, leftStart: left + 1.5 * p, rightEnd: right - 1.5 * p)
         add(.delete, row: 2, x: right - G.modifierWidth, w: G.modifierWidth, label: "delete", rightHalf: true)
@@ -101,7 +101,7 @@ extension KeyboardLayout {
         // extras, Hex (when it sits in the row) and return on the right.
         var x = left
         let switchKind: KeyKind = layer == .letters ? .layerSwitch(.numbers) : .layerSwitch(.letters)
-        add(switchKind, row: 3, x: x, w: G.layerSwitchWidth, label: layer == .letters ? "123" : language.lettersKeyLabel, rightHalf: false)
+        add(switchKind, row: 3, x: x, w: G.layerSwitchWidth, label: layer == .letters ? firstSymbolsKeyLabel(numberRow: numberRow) : language.lettersKeyLabel, rightHalf: false)
         x += G.layerSwitchWidth + G.gap
         if showsGlobe {
             add(.globe, row: 3, x: x, w: G.smallKeyWidth, label: "globe", rightHalf: false)

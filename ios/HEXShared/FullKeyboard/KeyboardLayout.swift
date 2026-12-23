@@ -811,7 +811,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
     var keyLabelScale: CGFloat { posture == .cover && orientation == .portrait ? Self.coverLabelScale : 1 }
 
     /// Settings › Keyboard › Number row's band is above row 1 (`KeyboardMetrics.numberRowHeight`);
-    /// it holds 1 to 0, or symbols on the 123 page (`numberRowKeys`).
+    /// it holds 1 to 0 on every page.
     var hasNumberRow: Bool { metrics.numberRowHeight > 0 }
 
     /// The Hex key sits at the strip's leading (left) end, so what grows from it or points at
@@ -1006,7 +1006,8 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         for layer: KeyboardLayer,
         language: KeyboardLanguage = .english,
         letters: KeyboardLetterLayout? = nil,
-        noComma: Bool = false
+        noComma: Bool = false,
+        numberRow: Bool = false
     ) -> [[String]] {
         // Greek's pages, as the system Greek keyboard shows them: ; is its question mark, so it
         // takes ?'s key on both, the ano teleia · takes ;'s key on 123, and ? takes |'s on #+=.
@@ -1021,13 +1022,13 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
             return language.letterRows(language.offered(letters))
         case .numbers:
             return [
-                "1234567890".map(String.init),
+                numberRow ? firstSymbolsRow : numberRowDigits,
                 ["-", "/", ":", greek ? "·" : ";", "(", ")", "$", "&", "@", "\""],
                 punctuation,
             ]
         case .symbols:
             return [
-                ["[", "]", "{", "}", "#", "%", "^", "*", "+", "="],
+                numberRow ? extendedSymbolsRow : firstSymbolsRow,
                 ["_", "\\", greek ? "?" : "|", "~", "<", ">", "€", "£", "¥", "•"],
                 punctuation,
             ]
@@ -1057,7 +1058,8 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         noCommaKey: Bool = false
     ) -> [KeyboardKey] {
         let innerWidth = width - 2 * inset
-        let rows = characterRows(for: layer, language: language, letters: letters, noComma: noCommaKey)
+        let numberRow = drawsNumberRow(m)
+        let rows = characterRows(for: layer, language: language, letters: letters, noComma: noCommaKey, numberRow: numberRow)
         let dvorak = layer == .letters && letters == .dvorak
         // Settings › Labs › Dvorak punctuation: on the joined keyboard, row 1 keeps `,` and `.`
         // across plain text, web search, URL and email fields so `.` never jumps between row 1
@@ -1121,10 +1123,9 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
             addCharacters(rows[2], row: 2, startX: left + modW + m.gap, keyWidth: lw)
         }
 
-        // The number row on the 123 page's digit columns, whatever the letters.
-        let numberRow = drawsNumberRow(m)
+        // Keep the same digits in the same columns across all pages.
         if numberRow {
-            addCharacters(numberRowKeys(for: layer, language: language), row: numberRowIndex, startX: centredStart(count: 10, keyWidth: referenceW), keyWidth: referenceW)
+            addCharacters(numberRowDigits, row: numberRowIndex, startX: centredStart(count: 10, keyWidth: referenceW), keyWidth: referenceW)
         }
 
         // Rows 1 and 2.
@@ -1145,9 +1146,9 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
             case .letters:
                 add(.shift, row: 2, x: left, w: row3ModW, label: "shift")
             case .numbers:
-                add(.layerSwitch(.symbols), row: 2, x: left, w: modW, label: "#+=")
+                add(.layerSwitch(.symbols), row: 2, x: left, w: modW, label: secondSymbolsKeyLabel(numberRow: numberRow))
             case .symbols:
-                add(.layerSwitch(.numbers), row: 2, x: left, w: modW, label: "123")
+                add(.layerSwitch(.numbers), row: 2, x: left, w: modW, label: firstSymbolsKeyLabel(numberRow: numberRow))
             }
             if layer == .letters {
                 addCharacters(middle, row: 2, startX: centredStart(count: middle.count, keyWidth: lw), keyWidth: lw)
@@ -1179,7 +1180,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         let returnW = isCompactBottomRow ? (referenceW * compactReturnWidthRatio) : (referenceW * returnWidthRatio + m.gap)
         var leading: [(KeyKind, CGFloat, String)] = field.isNumberPad ? [] : [
             layer == .letters
-                ? (.layerSwitch(.numbers), switchW, "123")
+                ? (.layerSwitch(.numbers), switchW, firstSymbolsKeyLabel(numberRow: numberRow))
                 : (.layerSwitch(.letters), switchW, language.lettersKeyLabel),
         ]
         if showsGlobe {
