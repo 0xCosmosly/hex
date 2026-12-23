@@ -1202,12 +1202,15 @@ on the screen's bottom): Apple's iPhone keyboard has no number row, so it follow
 SwiftKey's (0.85 of a letter row's pitch, the same row gap; Gboard on iPhone has no row,
 only digits held on row 1): 34.9 pt keycaps and 45.9 pt more keyboard on a 17 Pro (293 pt,
 granted in a text view, a Safari form and Spotlight on the iOS 27.2 simulator), 47.6 pt on
-a Pro Max, 34 pt turned. The digits sit on the 123 page's columns, take the gap under the
-strip as row 1 did, and hold what the 123 page's digits hold (0 holds °). The 123 page's
-row 1 is the same digits, so there the band holds the #+= page's row 1 instead, [ ] { } # %
-^ * + = (held as there: = holds ≠ and ≈, # holds № in Russian), none of them on the 123
-page already, as Apple's 13-inch iPad keyboard puts those symbols right under its number row
-on its 123 page (iPadOS 27.2 simulator); the #+= page keeps the digits. The band's keys never
+a Pro Max, 34 pt turned. The digits use the legacy 123 page's columns on all three
+pages, take the gap under the strip as row 1 did, and keep their holds (0 holds °).
+With the number row on, `#+=` from letters opens the everyday symbols page. Its first
+full-height row is the legacy #+= page's first row, in the same order, and its second
+row keeps the legacy 123 page's punctuation. `~<>` opens the second page. There the
+first full-height row adds math and marks, and the second row keeps the legacy #+=
+page's symbols and currencies in place. `#+=` goes back to everyday symbols. Both pages keep
+the same bottom punctuation keys and the letters key (`ABC` in English). The switches
+still support hold-and-slide. The band's keys never
 reach Spatial autocorrect, next-letter touch help or Swipe typing (a drag from one is no
 swipe), and a word holding digits is never corrected. Where iOS gives less height, the
 number row shrinks with the others (`KeyboardMetrics.fitted`). The iPad keeps Apple's rows
