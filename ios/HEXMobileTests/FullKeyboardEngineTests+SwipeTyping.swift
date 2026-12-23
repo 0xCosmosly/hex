@@ -75,8 +75,8 @@ extension FullKeyboardEngineTests {
 
     /// With the number row on, digits type straight from the letters page beside letters, and
     /// nothing corrects a word holding them: "12b", "9pm," and "0199" stay as typed, with
-    /// Spatial autocorrect reading the letters around them. On the 123 page the band types its
-    /// symbols ("+1").
+    /// Spatial autocorrect reading the letters around them. The digits stay in place when
+    /// typing alongside symbols ("+1").
     func testNumberRowTypesDigitsBesideLettersAndNothingCorrectsThem() throws {
         engine.showsNumberRow = true
         let model = try XCTUnwrap(TypingDecoderModel.bundled("en"))
@@ -88,18 +88,39 @@ extension FullKeyboardEngineTests {
         type("flat 12b at 9pm")
         XCTAssertEqual(engine.layout.layer, .letters, "the digits never leave the letters page")
         tap(.layerSwitch(.numbers))
-        XCTAssertEqual(engine.layout.keys.filter(\.isNumberRow).map(\.label), ["[", "]", "{", "}", "#", "%", "^", "*", "+", "="], "the 123 page's row 1 is the digits")
+        XCTAssertEqual(engine.layout.keys.filter(\.isNumberRow).map(\.label), KeyboardLayout.numberRowDigits)
         tap(.character(","))
         type(" call ")
         tap(.layerSwitch(.numbers))
         tap(.character("+"))
-        XCTAssertEqual(engine.layout.layer, .numbers, "a symbol from the band stays on the 123 page")
+        XCTAssertEqual(engine.layout.layer, .numbers, "a symbol stays on the first symbol page")
         type("1 555 0199")
         XCTAssertEqual(target.text, "Flat 12b at 9pm, call +1 555 0199")
         tap(.space)
         XCTAssertEqual(target.text, "Flat 12b at 9pm, call +1 555 0199 ")
         let keys = try XCTUnwrap(engine.autocorrect.decoderKeys)
         XCTAssertFalse(keys.centres.keys.contains { $0.isNumber }, "digits aren't in the decoder's letters")
+    }
+
+    func testNumberRowSymbolSwitchesTypeOnBothPagesAndReturnToLetters() {
+        engine.showsNumberRow = true
+        XCTAssertEqual(engine.layout.key(.layerSwitch(.numbers))?.label, "#+=")
+        tap(.layerSwitch(.numbers))
+        tap(.character("+"))
+        tap(.character("1"))
+        XCTAssertEqual(engine.layout.key(.layerSwitch(.symbols))?.label, "~<>")
+        tap(.layerSwitch(.symbols))
+        XCTAssertEqual(engine.layout.layer, .symbols)
+        XCTAssertEqual(engine.layout.key(.layerSwitch(.numbers))?.label, "#+=")
+        tap(.character("×"))
+        tap(.character("2"))
+        tap(.layerSwitch(.numbers))
+        XCTAssertEqual(engine.layout.layer, .numbers)
+        tap(.character("="))
+        tap(.layerSwitch(.letters))
+        XCTAssertEqual(engine.layout.layer, .letters)
+        tap(.character("3"))
+        XCTAssertEqual(target.text, "+1×2=3")
     }
 
     /// Next-letter touch help never turns a digit into a letter or a letter into a digit: a tap

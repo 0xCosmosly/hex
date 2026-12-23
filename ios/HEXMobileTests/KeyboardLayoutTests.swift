@@ -3317,11 +3317,11 @@ final class KeyboardLayoutTests: XCTestCase {
         }
     }
 
-    /// Each keyboard with the number row on and off, and its 123 page with the row on.
+    /// Each keyboard with the number row on and off, and its reference digit columns.
     private func numberRowLayouts() -> [(on: KeyboardLayout, off: KeyboardLayout, numbers: KeyboardLayout)] {
         var pairs: [(KeyboardLayout, KeyboardLayout, KeyboardLayout)] = []
         func pair(_ layer: KeyboardLayer = .letters, _ make: (Bool, KeyboardLayer) -> KeyboardLayout) {
-            pairs.append((make(true, layer), make(false, layer), make(true, .numbers)))
+            pairs.append((make(true, layer), make(false, layer), make(false, .numbers)))
         }
         for width in portraitWidths {
             for layer in layers {
@@ -3352,8 +3352,16 @@ final class KeyboardLayoutTests: XCTestCase {
     /// Off (the default) the number row changes nothing, and an iPad never gets one yet.
     func testNumberRowOffLeavesEveryKeyOnApplesRows() {
         for width in portraitWidths {
-            XCTAssertEqual(KeyboardLayout(width: width, numberRow: false), KeyboardLayout(width: width))
-            XCTAssertEqual(KeyboardLayout(width: width, numberRow: false).totalHeight, 253)
+            for layer in layers {
+                let layout = KeyboardLayout(width: width, layer: layer, numberRow: false)
+                XCTAssertEqual(layout, KeyboardLayout(width: width, layer: layer))
+                XCTAssertEqual(layout.totalHeight, 253)
+            }
+            let numbers = KeyboardLayout(width: width, layer: .numbers)
+            let symbols = KeyboardLayout(width: width, layer: .symbols)
+            XCTAssertEqual(numbers.keys.filter { $0.row == 0 }.map(\.label), KeyboardLayout.numberRowDigits)
+            XCTAssertEqual(numbers.key(.layerSwitch(.symbols))?.label, "#+=")
+            XCTAssertEqual(symbols.key(.layerSwitch(.numbers))?.label, "123")
         }
         XCTAssertEqual(KeyboardMetrics.for(.portrait).numberRowHeight, 0)
         XCTAssertEqual(KeyboardLayout.height(for: .portrait, numberRow: false), 253)
@@ -3369,11 +3377,9 @@ final class KeyboardLayoutTests: XCTestCase {
 
     /// On, 1 to 0 sit above row 1 on the 123 page's digit columns, 0.85 of a letter row's pitch
     /// tall with the row gap under them: the keyboard grows upward by that pitch (45.05 pt on a
-    /// 17 Pro, 34 pt turned) and every other key keeps its place counted from the bottom, which
-    /// is where iOS keeps a keyboard, so the strip moves up with the keyboard's top. On the 123
-    /// page, whose row 1 is the digits, the band holds the #+= page's row 1 in the same columns,
-    /// none of it a key the page already has.
-    func testNumberRowGrowsTheKeyboardUpwardAndLeavesEveryOtherKeyInPlace() {
+    /// 17 Pro, 34 pt turned). Every keycap below it keeps its place counted from the bottom,
+    /// even where the symbol keys change. The digit row is identical on every page.
+    func testNumberRowGrowsTheKeyboardUpwardWithoutMovingTheOtherKeycaps() {
         XCTAssertEqual(KeyboardLayout.height(for: .portrait, numberRow: true), 253 + 0.85 * 53, accuracy: 0.001)
         XCTAssertEqual(KeyboardLayout.height(for: .landscape, numberRow: true), 204 + 34, accuracy: 0.001)
         XCTAssertEqual(KeyboardMetrics.for(.portrait, numberRow: true).numberRowHeight, 0.85 * 53 - 11, accuracy: 0.001)
@@ -3388,14 +3394,16 @@ final class KeyboardLayoutTests: XCTestCase {
             let others = on.keys.filter { !$0.isNumberRow }
             XCTAssertEqual(others.count, off.keys.count, describe(on))
             for (a, b) in zip(others, off.keys) {
-                XCTAssertEqual(a.kind, b.kind, describe(on))
+                if on.layer == .letters || b.row >= 2 || b.row < 0 {
+                    XCTAssertEqual(a.kind, b.kind, describe(on))
+                }
                 let shift = b.row < 0 ? 0 : pitch
                 assertSameRect(a.frame, b.frame.offsetBy(dx: 0, dy: shift), "\(describe(on)) \(a.label)")
                 if b.row > 0 { assertSameRect(a.hitFrame, b.hitFrame.offsetBy(dx: 0, dy: shift), "\(describe(on)) \(a.label)") }
             }
 
             let digits = on.keys.filter(\.isNumberRow)
-            let band = on.layer == .numbers ? ["[", "]", "{", "}", "#", "%", "^", "*", "+", "="] : KeyboardLayout.numberRowDigits
+            let band = KeyboardLayout.numberRowDigits
             XCTAssertEqual(digits.map(\.label), band, describe(on))
             XCTAssertEqual(digits.map(\.kind), band.map { .character($0) }, describe(on))
             let own = on.keys.filter { !$0.isNumberRow }.compactMap(\.character)
@@ -3404,12 +3412,44 @@ final class KeyboardLayoutTests: XCTestCase {
                 XCTAssertEqual(key.frame.minY, m.stripArea, accuracy: 0.001, describe(on))
                 XCTAssertEqual(key.frame.height, m.numberRowHeight, accuracy: 0.001, describe(on))
             }
-            // Same widths and gaps as the 123 page's digits (row 1's letter columns), and the 123
-            // page keeps the keyboard's height.
-            XCTAssertEqual(numbers.totalHeight, on.totalHeight, accuracy: 0.001, describe(on))
+            // Same widths and gaps as the digits on the legacy 123 page.
+            XCTAssertEqual(numbers.totalHeight + pitch, on.totalHeight, accuracy: 0.001, describe(on))
             let numberDigits = numbers.keys.filter { $0.row == 0 }
             XCTAssertEqual(digits.map(\.frame.minX), numberDigits.map(\.frame.minX), describe(on))
             XCTAssertEqual(digits.map(\.frame.width), numberDigits.map(\.frame.width), describe(on))
+        }
+    }
+
+    func testPersistentDigitsMakeTwoSymbolPagesWithNoLostCharacters() {
+        func row(_ layout: KeyboardLayout, _ index: Int) -> [String] {
+            layout.keys.filter { $0.row == index }.compactMap(\.character)
+        }
+        for language in KeyboardLanguage.allCases {
+            let letters = KeyboardLayout(width: 402, language: language, numberRow: true)
+            let common = KeyboardLayout(width: 402, layer: .numbers, language: language, numberRow: true)
+            let more = KeyboardLayout(width: 402, layer: .symbols, language: language, numberRow: true)
+            let legacy = KeyboardLayout(width: 402, layer: .numbers, language: language)
+            let legacyMore = KeyboardLayout(width: 402, layer: .symbols, language: language)
+            XCTAssertEqual(letters.key(.layerSwitch(.numbers))?.label, "#+=")
+            XCTAssertEqual(common.key(.layerSwitch(.symbols))?.label, "~<>")
+            XCTAssertEqual(more.key(.layerSwitch(.numbers))?.label, "#+=")
+            XCTAssertEqual(row(common, 0), ["[", "]", "{", "}", "#", "%", "^", "*", "+", "="])
+            XCTAssertEqual(row(common, 0), row(legacyMore, 0))
+            XCTAssertEqual(row(common, 1), row(legacy, 1))
+            XCTAssertEqual(row(more, 0), ["−", "×", "÷", "≠", "≤", "≥", "°", "©", "®", "™"])
+            XCTAssertEqual(row(more, 1), row(legacyMore, 1))
+            func characters(_ layout: KeyboardLayout) -> Set<String> {
+                Set(layout.keys.compactMap(\.character))
+            }
+            let now = characters(common).union(characters(more))
+            let before = characters(legacy).union(characters(legacyMore))
+            XCTAssertTrue(before.isSubset(of: now), "\(language): \(before.subtracting(now))")
+            for (layout, old) in [(common, legacy), (more, legacyMore)] {
+                XCTAssertEqual(layout.key(.layerSwitch(.letters))?.label, language.lettersKeyLabel)
+                XCTAssertEqual(row(layout, 2), row(old, 2))
+                XCTAssertEqual(row(layout, KeyboardLayout.numberRowIndex), KeyboardLayout.numberRowDigits)
+                XCTAssertEqual(characters(layout).count, layout.keys.compactMap(\.character).count)
+            }
         }
     }
 
@@ -3446,7 +3486,7 @@ final class KeyboardLayoutTests: XCTestCase {
 
     /// With the number row the touch targets still tile the keys with no gaps: the band's keys take
     /// the gap under the strip, as row 1 did, and row 1 starts halfway down the gap under them,
-    /// on the 123 page too, where the band's symbols take taps above its digits.
+    /// including on the symbol pages.
     func testNumberRowTargetsTileOnEveryPage() {
         var generator = SystemRandomNumberGenerator()
         for (layout, _, _) in numberRowLayouts() {
@@ -3480,8 +3520,9 @@ final class KeyboardLayoutTests: XCTestCase {
             if layout.layer == .numbers, !layout.isSplit {
                 let three = layout.key(.character("3"))!
                 let band = CGPoint(x: three.frame.midX, y: layout.metrics.stripArea + layout.metrics.numberRowHeight / 2)
-                XCTAssertEqual(layout.hitTest(band)?.kind, .character("{"), describe(layout))
-                XCTAssertEqual(layout.hitTest(CGPoint(x: three.frame.midX, y: three.frame.minY + 1))?.kind, .character("3"), describe(layout))
+                XCTAssertEqual(layout.hitTest(band)?.kind, .character("3"), describe(layout))
+                let star = layout.key(.character("*"))!
+                XCTAssertEqual(layout.hitTest(CGPoint(x: star.frame.midX, y: star.frame.minY + 1))?.kind, .character("*"), describe(layout))
             }
             for (i, a) in layout.keys.enumerated() {
                 if a.kind != .emoji {
@@ -3494,8 +3535,7 @@ final class KeyboardLayoutTests: XCTestCase {
         }
     }
 
-    /// The Duo's split keyboard splits the number row over row 1's halves: 1 to 5 and 6 to 0, and
-    /// on the 123 page [ ] { } # and % ^ * + = over its digits.
+    /// The Duo's split keyboard keeps 1 to 5 and 6 to 0 in place across all three pages.
     func testNumberRowSplitsWithTheKeyboard() {
         let layout = KeyboardLayout(width: 801, showsGlobe: true, posture: .unfoldedWide, windowInset: 75, numberRow: true)
         guard let split = layout.split else { return XCTFail("not split") }
@@ -3504,11 +3544,12 @@ final class KeyboardLayoutTests: XCTestCase {
         XCTAssertEqual(digits.filter { $0.frame.midX > split.middle }.map(\.label), ["6", "7", "8", "9", "0"])
         XCTAssertEqual(layout.key(.character("5"))?.frame.maxX ?? 0, split.leftEdge, accuracy: 0.001)
         XCTAssertEqual(layout.key(.character("6"))?.frame.minX ?? 0, split.rightEdge, accuracy: 0.001)
-        let numbers = KeyboardLayout(width: 801, layer: .numbers, showsGlobe: true, posture: .unfoldedWide, windowInset: 75, numberRow: true)
-        let band = numbers.keys.filter(\.isNumberRow)
-        XCTAssertEqual(band.filter { $0.frame.midX < split.middle }.map(\.label), ["[", "]", "{", "}", "#"])
-        XCTAssertEqual(band.filter { $0.frame.midX > split.middle }.map(\.label), ["%", "^", "*", "+", "="])
-        XCTAssertEqual(band.map(\.frame.minX), digits.map(\.frame.minX))
+        for layer in [KeyboardLayer.numbers, .symbols] {
+            let symbols = KeyboardLayout(width: 801, layer: layer, showsGlobe: true, posture: .unfoldedWide, windowInset: 75, numberRow: true)
+            XCTAssertEqual(symbols.keys.filter(\.isNumberRow), digits)
+            let destination: KeyboardLayer = layer == .numbers ? .symbols : .numbers
+            XCTAssertEqual(symbols.key(.layerSwitch(destination))?.label, layer == .numbers ? "~<>" : "#+=")
+        }
     }
 
     /// Where iOS gives the keyboard less room than it asked for, the number row shrinks with the
